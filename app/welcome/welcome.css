@@ -71,8 +71,20 @@
   font-weight: 600;
 }
 .welcome-header-login:hover,
+.welcome-header-signup:hover,
 .welcome-explore:hover {
   color: var(--parkbot-accent);
+}
+.welcome-header-signup {
+  margin-right: 4px;
+  color: var(--parkbot-muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-underline-offset: 4px;
+}
+.welcome-header-signup:hover {
+  text-decoration: underline;
 }
 .welcome-hero {
   display: grid;

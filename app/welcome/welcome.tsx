@@ -192,6 +192,9 @@ export function Welcome() {
           <LocaleToggle />
           <ModeToggle />
           <span className="welcome-control-divider" />
+          <Link to="/signup" className="welcome-header-signup">
+            {m.signin_signup_link()}
+          </Link>
           <Link to="/signin" className="welcome-header-login">
             {m.signin()} <ArrowRight size={16} aria-hidden="true" />
           </Link>
