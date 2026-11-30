@@ -21,6 +21,7 @@ import { m } from "@paraglide/messages.js"
 import type { Route } from "./+types/signin"
 
 export async function action({ request }: Route.ActionArgs) {
+  let submittedEmail: string | undefined
   try {
     const formData = await request.formData()
     const email = formData.get("email")
@@ -31,6 +32,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (typeof password !== "string" || !password.length) {
       return { message: "Enter your password." }
     }
+    submittedEmail = email
     const { headers, response } = await auth.api.signInEmail({
       returnHeaders: true,
       body: {
@@ -52,6 +54,16 @@ export async function action({ request }: Route.ActionArgs) {
     }
     return redirect(response.url ?? "/aps-select", { headers })
   } catch (error) {
+    if (
+      submittedEmail &&
+      isAPIError(error) &&
+      error.body?.code === "EMAIL_NOT_VERIFIED"
+    ) {
+      return redirect(
+        `/email-verification?email=${encodeURIComponent(submittedEmail)}`,
+        { headers: error.headers }
+      )
+    }
     return {
       message: isAPIError(error)
         ? (error.body?.message ?? error.message)
