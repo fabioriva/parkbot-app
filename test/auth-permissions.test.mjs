@@ -14,6 +14,8 @@ const database = {
 }
 const state = {
   emails: [],
+  registrationAttempts: [],
+  registrationResult: true,
   subscription: {
     email: "assigned@example.test",
     aps: ["avigail"],
@@ -47,7 +49,7 @@ const dependencies = new Map([
   ],
   [
     "./subscription.server",
-    "export async function findSubscriptionByEmail(email) { const s = globalThis.authTest.state.subscription; return s?.email === email.toLowerCase() ? s : null }",
+    "export async function findSubscriptionByEmail(email) { const s = globalThis.authTest.state.subscription; return s?.email === email.toLowerCase() ? s : null } export async function markSubscriptionRegistered(email) { const state=globalThis.authTest.state; state.registrationAttempts.push(email); if(!state.registrationResult)return false; const subscription=await findSubscriptionByEmail(email); if(!subscription)return false; subscription.subscribed=true; return true }",
   ],
   [
     "@paraglide/messages.js",
@@ -149,6 +151,110 @@ test("Better Auth endpoints enforce subscription and server-assigned roles", asy
 })
 
 const password = "Test-password-8234!"
+
+test("duplicate signup rejects verified and unverified accounts without changing credentials or sending email", async () => {
+  const email = "duplicate@example.test"
+  state.subscription = { email, aps: ["avigail"], role: "service" }
+  await signup(email)
+  const user = database.user.find((user) => user.email === email)
+  const accounts = structuredClone(database.account)
+  const counts = {
+    users: database.user.length,
+    sessions: database.session.length,
+    emails: state.emails.length,
+  }
+  for (const verified of [false, true]) {
+    user.emailVerified = verified
+    for (const submittedEmail of [email, email.toUpperCase()]) {
+      await assert.rejects(
+        signup(submittedEmail, { password: "Different-password-9345!" }),
+        (error) => {
+          assert.equal(error.statusCode, 422)
+          assert.equal(
+            error.body?.code,
+            "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
+          )
+          return true
+        }
+      )
+    }
+  }
+  assert.equal(database.user.length, counts.users)
+  assert.equal(database.session.length, counts.sessions)
+  assert.equal(state.emails.length, counts.emails)
+  assert.deepEqual(database.account, accounts)
+})
+
+test("verification repairs registration status and redirects to system selection with session cookies", async () => {
+  const email = "verification-recovery@example.test"
+  state.subscription = {
+    email,
+    aps: ["avigail"],
+    role: "service",
+    subscribed: false,
+  }
+  const created = await signup(email, {
+    callbackURL: "/aps-select",
+    role: "admin",
+  })
+  assert.equal(created.user.role, "service")
+  assert.equal(state.subscription.subscribed, false)
+  assert.equal(
+    database.session.filter((session) => session.userId === created.user.id)
+      .length,
+    0
+  )
+  const message = state.emails.filter((message) => message.to === email).at(-1)
+  const url = new URL(message.text)
+  assert.equal(url.searchParams.get("callbackURL"), "/aps-select")
+  const response = await auth.handler(new Request(url))
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get("Location"), "/aps-select")
+  assert.ok(
+    response.headers
+      .getSetCookie()
+      .some((cookie) => cookie.startsWith("parkbot.session_token="))
+  )
+  assert.equal(
+    database.user.find((user) => user.email === email).emailVerified,
+    true
+  )
+  assert.equal(state.subscription.subscribed, true)
+  assert.equal(state.registrationAttempts.at(-1), email)
+  assert.deepEqual(state.subscription.aps, ["avigail"])
+  assert.equal(state.subscription.role, "service")
+})
+
+test("verification still succeeds when registration status cannot be synchronized", async () => {
+  const email = "verification-status-unavailable@example.test"
+  state.subscription = {
+    email,
+    aps: ["avigail"],
+    role: "service",
+    subscribed: false,
+  }
+  await signup(email, { callbackURL: "/aps-select" })
+  const message = state.emails.filter((message) => message.to === email).at(-1)
+  state.registrationResult = false
+  let response
+  try {
+    response = await auth.handler(new Request(message.text))
+  } finally {
+    state.registrationResult = true
+  }
+  assert.equal(response.status, 302)
+  assert.equal(response.headers.get("Location"), "/aps-select")
+  assert.equal(
+    database.user.find((user) => user.email === email).emailVerified,
+    true
+  )
+  assert.equal(state.subscription.subscribed, false)
+  assert.ok(
+    response.headers
+      .getSetCookie()
+      .some((cookie) => cookie.startsWith("parkbot.session_token="))
+  )
+})
 
 function mergeCookies(headers, responseHeaders) {
   const jar = new Map(

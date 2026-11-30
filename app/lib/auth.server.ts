@@ -13,7 +13,10 @@ import {
   createAuthMiddleware,
   getSessionFromCtx,
 } from "better-auth/api"
-import { findSubscriptionByEmail } from "./subscription.server"
+import {
+  findSubscriptionByEmail,
+  markSubscriptionRegistered,
+} from "./subscription.server"
 import { isRole } from "./permissions"
 
 const options = {
@@ -54,6 +57,10 @@ const options = {
         html: m.auth_email_verification_html({ url }),
       })
     },
+    afterEmailVerification: async (user) => {
+      // Retry the registration flag if its initial update failed after signup.
+      await markSubscriptionRegistered(user.email)
+    },
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     expiresIn: 3600, // 1 hour
@@ -86,6 +93,7 @@ const options = {
           const subscription = await findSubscriptionByEmail(user.email)
           if (!subscription || !isRole(subscription.role))
             throw new APIError("FORBIDDEN", {
+              code: "SIGNUP_NOT_AUTHORIZED",
               message: "No valid subscription",
             })
           const selected = "aps" in user ? user.aps : undefined
@@ -109,7 +117,19 @@ const options = {
         if (typeof ctx.body?.email !== "string") return
         const subscription = await findSubscriptionByEmail(ctx.body.email)
         if (!subscription || !isRole(subscription.role))
-          throw new APIError("FORBIDDEN", { message: "No valid subscription" })
+          throw new APIError("FORBIDDEN", {
+            code: "SIGNUP_NOT_AUTHORIZED",
+            message: "No valid subscription",
+          })
+        // Reject duplicates before Better Auth returns its synthetic signup success.
+        const existingUser = await ctx.context.internalAdapter.findUserByEmail(
+          ctx.body.email.toLowerCase()
+        )
+        if (existingUser)
+          throw new APIError("UNPROCESSABLE_ENTITY", {
+            code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+            message: "User already registered",
+          })
       }
       if (ctx.path !== "/update-user" || !("aps" in (ctx.body ?? {}))) return
       const session = await getSessionFromCtx(ctx)

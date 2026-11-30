@@ -76,6 +76,22 @@ export async function subscribeByEmail(
   return result
 }
 
+// Call only after account creation or verification; this flag does not grant access.
+export async function markSubscriptionRegistered(
+  email: string
+): Promise<boolean> {
+  try {
+    const result = await subscribeByEmail(email)
+    if (result.acknowledged && result.matchedCount === 1) return true
+    console.error(
+      "[auth] Subscription registration status update was not confirmed"
+    )
+  } catch {
+    console.error("[auth] Unable to update subscription registration status")
+  }
+  return false
+}
+
 export async function updateSubscriptionByEmail(
   email: string,
   subscription: Omit<Subscription, "_id" | "subscribed">
