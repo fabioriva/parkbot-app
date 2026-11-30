@@ -6,6 +6,7 @@ import { betterAuth } from "better-auth/minimal"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { APIError } from "better-auth/api"
 import ts from "typescript"
+import { setLocale } from "../src/paraglide/runtime.js"
 
 const root = new URL("../app/", import.meta.url)
 const state = { calls: [], handler: undefined }
@@ -80,6 +81,7 @@ async function signIn(fields = { email, password }) {
   })
 }
 beforeEach(() => {
+  setLocale("en", { reload: false })
   state.calls = []
   state.handler = () => ({
     headers: cookieHeaders(),
@@ -202,7 +204,9 @@ test("invalid form data never calls authentication and valid requests preserve c
   ]) {
     const response = await signIn(fields)
     assert.ok(!(response instanceof Response))
-    assert.equal(typeof response.message, "string")
+    assert.ok(response.fieldErrors?.email || response.fieldErrors?.password)
+    assert.equal(typeof response.email, "string")
+    assert.ok(!("password" in response))
   }
   assert.deepEqual(state.calls, [])
   const exactPassword = "  password with spaces  "
@@ -217,6 +221,39 @@ test("invalid form data never calls authentication and valid requests preserve c
     callbackURL: "/aps-select",
   })
   assert.equal(args.headers.get("cookie"), "existing=test")
+})
+
+test("email is trimmed and retained on failure while the password is passed through exactly", async () => {
+  state.handler = () => {
+    throw new APIError("UNAUTHORIZED", {
+      code: "INVALID_EMAIL_OR_PASSWORD",
+      message: "Invalid email or password",
+    })
+  }
+  const exactPassword = "  password with spaces  "
+  const response = await signIn({
+    email: `  ${email}  `,
+    password: exactPassword,
+  })
+  assert.equal(response.email, email)
+  assert.equal(state.calls[0].body.email, email)
+  assert.equal(state.calls[0].body.password, exactPassword)
+  assert.ok(!JSON.stringify(response).includes(exactPassword))
+  assert.ok(!("password" in response))
+})
+
+test("server email validation is returned as an email field error with the address retained", async () => {
+  state.handler = () => {
+    throw new APIError("BAD_REQUEST", {
+      code: "INVALID_EMAIL",
+      message: "Invalid email",
+    })
+  }
+  const response = await signIn({ email: "invalid-address", password })
+  assert.equal(response.email, "invalid-address")
+  assert.equal(typeof response.fieldErrors?.email, "string")
+  assert.equal(response.fieldErrors?.password, undefined)
+  assert.equal(response.message, undefined)
 })
 
 test("real Better Auth rejects an unverified account into the verification route without issuing a session", async () => {
@@ -257,3 +294,77 @@ test("real Better Auth rejects an unverified account into the verification route
       .some((cookie) => cookie.startsWith("better-auth.session_token="))
   )
 })
+
+for (const locale of ["it", "en"])
+  test(`credentials, rate limits and service failures have localized safe feedback (${locale})`, async () => {
+    setLocale(locale, { reload: false })
+    for (const [failure, expected] of [
+      [
+        new APIError("UNAUTHORIZED", {
+          code: "INVALID_EMAIL_OR_PASSWORD",
+          message: "Private credential details",
+        }),
+        locale === "it"
+          ? "Email o password non corrette."
+          : "Incorrect email or password.",
+      ],
+      [
+        new APIError("UNAUTHORIZED", {
+          code: "INVALID_PASSWORD",
+          message: "Private password details",
+        }),
+        locale === "it"
+          ? "Email o password non corrette."
+          : "Incorrect email or password.",
+      ],
+      [
+        new APIError("BAD_REQUEST", {
+          code: "PASSWORD_TOO_LONG",
+          message: "Private password details",
+        }),
+        locale === "it"
+          ? "Email o password non corrette."
+          : "Incorrect email or password.",
+      ],
+      [
+        new APIError("TOO_MANY_REQUESTS", {
+          message: "Private rate limit details",
+        }),
+        locale === "it"
+          ? "Troppi tentativi di accesso."
+          : "Too many sign-in attempts.",
+      ],
+      [
+        new APIError("INTERNAL_SERVER_ERROR", {
+          message: "Private database details",
+        }),
+        locale === "it"
+          ? "Servizio temporaneamente non disponibile."
+          : "The service is temporarily unavailable.",
+      ],
+      [
+        new Error("Private network details"),
+        locale === "it"
+          ? "Servizio temporaneamente non disponibile."
+          : "The service is temporarily unavailable.",
+      ],
+      [
+        new APIError("BAD_REQUEST", {
+          code: "UNKNOWN",
+          message: "Private internal details",
+        }),
+        locale === "it" ? "Impossibile accedere." : "Unable to sign in.",
+      ],
+    ]) {
+      state.handler = () => {
+        throw failure
+      }
+      const response = await signIn()
+      assert.ok(!(response instanceof Response))
+      assert.ok(response.message.includes(expected), expected)
+      assert.equal(response.email, email)
+      assert.ok(!JSON.stringify(response).includes("Private"))
+      assert.ok(!JSON.stringify(response).includes(password))
+      assert.equal(response.fieldErrors, undefined)
+    }
+  })
