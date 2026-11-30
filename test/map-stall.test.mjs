@@ -22,12 +22,14 @@ const hooks = registerHooks({
       )
     if (specifier === "~/components/map-edit")
       return mock(
-        `export const useEditStallDialog = () => ({ disabled: globalThis.mapStallTest.disabled, showEditDialog: () => globalThis.mapStallTest.edits++ });`
+        `export const useEditStallDialog = () => ({ disabled: globalThis.mapStallTest.disabled, showEditDialog: options => {globalThis.mapStallTest.edits++;globalThis.mapStallTest.options=options} });`
       )
     if (specifier === "~/hooks/use-plant-time-zone")
       return mock(`export const usePlantTimeZone = () => 'Asia/Dubai';`)
     if (specifier === "~/lib/action")
-      return mock(`export const actionResponse = () => {};`)
+      return mock(
+        `export const actionResponse = async () => {globalThis.mapStallTest.feedback++};`
+      )
     if (specifier === "~/components/ui/tooltip")
       return mock(`
       import {createElement, Fragment} from ${JSON.stringify(import.meta.resolve("react"))};
@@ -37,6 +39,8 @@ const hooks = registerHooks({
     `)
     if (specifier === "~/lib/date-time")
       return next(new URL("lib/date-time.ts", root).href, context)
+    if (specifier === "~/lib/map-edit")
+      return next(new URL("lib/map-edit.ts", root).href, context)
     if (specifier === "@paraglide/messages.js")
       return next(
         new URL("../src/paraglide/messages.js", import.meta.url).href,
@@ -48,13 +52,18 @@ const hooks = registerHooks({
     if (url.startsWith(root.href) && /\.tsx?$/.test(url))
       return {
         format: "module",
-        source: ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-          compilerOptions: {
-            module: ts.ModuleKind.ESNext,
-            target: ts.ScriptTarget.ES2022,
-            jsx: ts.JsxEmit.ReactJSX,
-          },
-        }).outputText,
+        source: ts
+          .transpileModule(readFileSync(new URL(url), "utf8"), {
+            compilerOptions: {
+              module: ts.ModuleKind.ESNext,
+              target: ts.ScriptTarget.ES2022,
+              jsx: ts.JsxEmit.ReactJSX,
+            },
+          })
+          .outputText.replaceAll(
+            "import.meta.env.VITE_BACKEND_URL",
+            JSON.stringify("https://backend.example.test")
+          ),
         shortCircuit: true,
       }
     return next(url, context)
@@ -115,4 +124,33 @@ test("connected admin and service retain stall editing", () => {
     state.trigger.props.onClick()
     assert.equal(state.edits, 1)
   }
+})
+
+test("stall editing checks domain confirmation before showing success feedback", async (t) => {
+  Object.assign(state, { role: "admin", disabled: false, feedback: 0 })
+  let response
+  const requests = []
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push({ url, options })
+    return response
+  })
+  render(123)
+  state.trigger.props.onClick()
+  for (const severity of ["warning", "error"]) {
+    response = Response.json({ severity, message: "Card in use" })
+    await assert.rejects(state.options.onConfirm(42))
+  }
+  assert.equal(state.feedback, 0)
+  response = Response.json({ severity: "success", message: "Updated stall 12" })
+  await state.options.onConfirm(42)
+  assert.equal(state.feedback, 1)
+  assert.equal(
+    requests.at(-1).url,
+    "https://backend.example.test/test/map/edit"
+  )
+  assert.equal(requests.at(-1).options.headers.Authorization, "Bearer test")
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), {
+    card: 42,
+    stall: 12,
+  })
 })

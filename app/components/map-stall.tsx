@@ -7,6 +7,7 @@ import {
 import { useEditStallDialog } from "~/components/map-edit"
 import { usePlantTimeZone } from "~/hooks/use-plant-time-zone"
 import { actionResponse } from "~/lib/action"
+import { checkMapEditResponse } from "~/lib/map-edit"
 import { formatPlantDateTime } from "~/lib/date-time"
 import { m } from "@paraglide/messages.js"
 import { clsx } from "cn"
@@ -70,7 +71,8 @@ export function Stall({ definitions, stall, view }: StallProps) {
       },
       body: JSON.stringify({ card: value, stall: nr }),
     })
-    actionResponse(res)
+    await checkMapEditResponse(res)
+    await actionResponse(res)
   }
 
   const handleStallClick = () => {
