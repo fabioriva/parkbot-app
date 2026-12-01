@@ -5,6 +5,11 @@ import type { HistoryEntry } from "~/routes/aps/history"
 
 const messages: Readonly<Record<string, unknown>> = m
 
+export function ppTooltipT(key: string, locale?: Locale): string {
+  const fn = messages[key]
+  return typeof fn === "function" ? fn({}, { locale }) : key
+}
+
 export function deviceT(
   device: Pick<DeviceData, "card" | "mode" | "operation" | "stall" | "c">
 ): string {
