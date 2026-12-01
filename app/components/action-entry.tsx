@@ -20,6 +20,7 @@ import {
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { useConfirmDialog } from "~/components/confirm-dialog"
+import { toast } from "~/components/ui/toast"
 import { actionResponse } from "~/lib/action"
 import { m } from "@paraglide/messages.js"
 
@@ -54,16 +55,23 @@ export function ActionEntry({ action, disabled = false }: ActionEntryProps) {
         card: cardNumber,
       }),
       onConfirm: async () => {
-        const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/operation/entry`
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${data.token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ entry, card: cardNumber }),
-        })
-        await actionResponse(res)
+        try {
+          const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/operation/entry`
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ entry, card: cardNumber }),
+          })
+          await actionResponse(res)
+        } catch {
+          toast.add({
+            type: "error",
+            description: m.entry_call_error_network(),
+          })
+        }
       },
     })
   }
@@ -81,14 +89,14 @@ export function ActionEntry({ action, disabled = false }: ActionEntryProps) {
           </Button>
         }
       />
-      <DialogContent showCloseButton={false}>
+      <DialogContent className="sm:max-w-sm" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{m.entry_call_dialog_title()}</DialogTitle>
           <DialogDescription>
             {m.entry_call_dialog_description({ entry })}
           </DialogDescription>
         </DialogHeader>
-        <Field>
+        <Field data-invalid={error}>
           <FieldLabel htmlFor={cardId}>
             {m.entry_call_dialog_field_label()}
           </FieldLabel>
@@ -99,18 +107,24 @@ export function ActionEntry({ action, disabled = false }: ActionEntryProps) {
             step={1}
             name="card"
             type="number"
+            inputMode="numeric"
+            autoFocus
+            className="h-10 font-mono text-base tabular-nums"
             value={card}
             aria-invalid={error}
+            aria-describedby={`${cardId}-description${error ? ` ${cardId}-error` : ""}`}
             onChange={(event) => setCard(event.target.value)}
           />
-          <FieldDescription>
+          <FieldDescription id={`${cardId}-description`}>
             {m.entry_call_dialog_field_description({ min, max })}
           </FieldDescription>
           {error && (
-            <FieldError>{m.entry_call_dialog_field_error()}</FieldError>
+            <FieldError id={`${cardId}-error`}>
+              {m.entry_call_dialog_field_error()}
+            </FieldError>
           )}
         </Field>
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
           <DialogClose
             render={<Button variant="outline">{m.cancel()}</Button>}
           />
@@ -120,7 +134,7 @@ export function ActionEntry({ action, disabled = false }: ActionEntryProps) {
                 onClick={handleConfirm}
                 disabled={disabled || error || !enable.status}
               >
-                {m.confirm()}
+                {m.entry_call_continue()}
               </Button>
             }
           />
