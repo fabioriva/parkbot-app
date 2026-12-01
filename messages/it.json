@@ -222,8 +222,10 @@
   "exit_call_confirm_dialog_title": "Richiesta di uscita",
   "exit_call_confirm_dialog_description": "Sei sicuro di voler chiamare l'uscita per la tessera {card}?",
   "exit_call_dialog_title": "Richiesta di uscita",
-  "exit_call_dialog_description": "Inserisci il numero di tesssera e conferma",
-  "exit_call_dialog_field_label": "Numero di tesssera",
+  "exit_call_dialog_description": "Inserisci il numero di tessera per proseguire alla conferma.",
+  "exit_call_dialog_field_label": "Numero tessera",
+  "exit_call_continue": "Continua",
+  "exit_call_error_network": "Invio non confermato. Verifica la coda delle uscite prima di riprovare.",
   "exit_call_dialog_field_description": "Intervallo tessere: {min} - {max}",
   "exit_call_dialog_field_error": "Il numero di tessera non è valido.",
   "exit_queue_calls": [

@@ -20,6 +20,7 @@ import {
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { useConfirmDialog } from "~/components/confirm-dialog"
+import { toast } from "~/components/ui/toast"
 import { actionResponse } from "~/lib/action"
 import { m } from "@paraglide/messages.js"
 import type { loader } from "~/routes/aps/dashboard"
@@ -51,16 +52,20 @@ export function ActionExit({ exit, disabled = false }: ActionExitProps) {
       title: m.exit_call_confirm_dialog_title(),
       description: m.exit_call_confirm_dialog_description({ card: cardNumber }),
       onConfirm: async () => {
-        const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/operation/exit`
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${data.token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ card: cardNumber }),
-        })
-        await actionResponse(res)
+        try {
+          const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/operation/exit`
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ card: cardNumber }),
+          })
+          await actionResponse(res)
+        } catch {
+          toast.add({ type: "error", description: m.exit_call_error_network() })
+        }
       },
     })
   }
@@ -78,16 +83,16 @@ export function ActionExit({ exit, disabled = false }: ActionExitProps) {
           </Button>
         }
       />
-      <DialogContent showCloseButton={false}>
+      <DialogContent className="sm:max-w-sm" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{m.exit_call_dialog_title()}</DialogTitle>
           <DialogDescription>
-            {m.exit_call_dialog_description({ card })}
+            {m.exit_call_dialog_description()}
           </DialogDescription>
         </DialogHeader>
-        <Field>
+        <Field data-invalid={error}>
           <FieldLabel htmlFor={cardId}>
-            {m.exit_call_dialog_field_label({ min, max })}
+            {m.exit_call_dialog_field_label()}
           </FieldLabel>
           <Input
             id={cardId}
@@ -96,20 +101,24 @@ export function ActionExit({ exit, disabled = false }: ActionExitProps) {
             step={1}
             name="card"
             type="number"
+            inputMode="numeric"
+            autoFocus
+            className="h-10 font-mono text-base tabular-nums"
             value={card}
             aria-invalid={error}
+            aria-describedby={`${cardId}-description${error ? ` ${cardId}-error` : ""}`}
             onChange={(event) => setCard(event.target.value)}
           />
-          <FieldDescription>
+          <FieldDescription id={`${cardId}-description`}>
             {m.exit_call_dialog_field_description({ min, max })}
           </FieldDescription>
           {error && (
-            <FieldError>
-              {m.exit_call_dialog_field_error({ min, max })}
+            <FieldError id={`${cardId}-error`}>
+              {m.exit_call_dialog_field_error()}
             </FieldError>
           )}
         </Field>
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
           <DialogClose
             render={<Button variant="outline">{m.cancel()}</Button>}
           />
@@ -120,7 +129,7 @@ export function ActionExit({ exit, disabled = false }: ActionExitProps) {
                 onClick={handleConfirm}
                 disabled={disabled || error || !enable.status}
               >
-                {m.confirm()}
+                {m.exit_call_continue()}
               </Button>
             }
           />
