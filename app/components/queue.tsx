@@ -6,10 +6,18 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
+  ItemGroup,
   ItemTitle,
 } from "~/components/ui/item"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip"
 import { useConfirmDialog } from "~/components/confirm-dialog"
+import { toast } from "~/components/ui/toast"
 import { actionResponse } from "~/lib/action"
+import { cn } from "~/lib/utils"
 import { m } from "@paraglide/messages.js"
 import type { loader } from "~/routes/aps/dashboard"
 
@@ -29,58 +37,90 @@ export const Queue = ({ queue, disabled = false }: QueueProps) => {
   const params = useParams()
   const { showConfirmDialog } = useConfirmDialog()
 
-  const handleConfirm = async (item: QueueItem) => {
+  const handleConfirm = (item: QueueItem) => {
     if (disabled) return
     showConfirmDialog({
       title: m.exit_queue_dialog_title(),
       description: m.exit_queue_dialog_description({ card: item.card }),
       onConfirm: async () => {
-        const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/queue/delete`
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${data.token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ ...item, index: item.id }),
-        })
-        actionResponse(res)
+        try {
+          const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/queue/delete`
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ...item, index: item.id }),
+          })
+          await actionResponse(res)
+        } catch {
+          toast.add({
+            type: "error",
+            description: m.exit_queue_error_network(),
+          })
+        }
       },
     })
   }
 
   return (
-    <>
-      {queue.map((item, key) => (
-        <Item size="sm" className="gap-6 px-0 py-1" key={key}>
-          <ItemContent className="">
+    <ItemGroup className="gap-0!" aria-label={m.exit_queue_card_title()}>
+      {queue.map((item, index) => (
+        <Item
+          size="sm"
+          role="listitem"
+          className={cn(
+            "flex-nowrap gap-3 rounded-none border-0 border-b border-border/60 px-2 py-2 last:border-b-0",
+            index === 0 && "rounded-lg bg-muted/50"
+          )}
+          key={item.id}
+        >
+          <ItemContent className="min-w-0 gap-0.5">
             <ItemTitle>
-              {key === 0
+              {index === 0
                 ? m.exit_queue_item_next()
-                : m.exit_queue_item_title({ position: key + 1 })}
+                : m.exit_queue_item_title({ position: index + 1 })}
             </ItemTitle>
-            <ItemDescription>
-              {m.exit_queue_item_description({
-                card: item.card,
-                stall: item.stall,
-              })}
+            <ItemDescription className="line-clamp-none flex! flex-wrap gap-x-3 gap-y-0.5">
+              <span className="whitespace-nowrap">
+                {m.exit_queue_item_card_label()}{" "}
+                <strong className="font-mono font-semibold text-foreground tabular-nums">
+                  {item.card}
+                </strong>
+              </span>
+              <span className="whitespace-nowrap">
+                {m.exit_queue_item_stall_label()}{" "}
+                <strong className="font-mono font-semibold text-foreground tabular-nums">
+                  {item.stall}
+                </strong>
+              </span>
             </ItemDescription>
           </ItemContent>
-          <ItemActions>
-            <Button
-              size="icon"
-              variant="outline"
-              className="rounded-full"
-              aria-label="Delete"
-              disabled={disabled}
-              // onClick={() => setQueueItem({ card: item.card, index: key + 1 })}
-              onClick={() => handleConfirm(item)}
-            >
-              <Trash />
-            </Button>
+          <ItemActions className="shrink-0">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    className="rounded-full hover:border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={m.exit_queue_delete_label({ card: item.card })}
+                    disabled={disabled}
+                    onClick={() => handleConfirm(item)}
+                  >
+                    <Trash aria-hidden="true" />
+                  </Button>
+                }
+              />
+              <TooltipContent>
+                {m.exit_queue_delete_label({ card: item.card })}
+              </TooltipContent>
+            </Tooltip>
           </ItemActions>
         </Item>
       ))}
-    </>
+    </ItemGroup>
   )
 }
