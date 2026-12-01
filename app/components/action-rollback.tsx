@@ -20,6 +20,7 @@ import {
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { useConfirmDialog } from "~/components/confirm-dialog"
+import { toast } from "~/components/ui/toast"
 import { actionResponse } from "~/lib/action"
 import { m } from "@paraglide/messages.js"
 
@@ -59,16 +60,23 @@ export function ActionRollback({
         card: cardNumber,
       }),
       onConfirm: async () => {
-        const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/operation/rollback`
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${data.token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ entry, card: cardNumber }),
-        })
-        await actionResponse(res)
+        try {
+          const url = `${import.meta.env.VITE_BACKEND_URL}/${params.aps}/operation/rollback`
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${data.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ entry, card: cardNumber }),
+          })
+          await actionResponse(res)
+        } catch {
+          toast.add({
+            type: "error",
+            description: m.rollback_call_error_network(),
+          })
+        }
       },
     })
   }
@@ -86,14 +94,14 @@ export function ActionRollback({
           </Button>
         }
       />
-      <DialogContent showCloseButton={false}>
+      <DialogContent className="sm:max-w-sm" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{m.rollback_call_dialog_title()}</DialogTitle>
           <DialogDescription>
             {m.rollback_call_dialog_description({ entry })}
           </DialogDescription>
         </DialogHeader>
-        <Field>
+        <Field data-invalid={error}>
           <FieldLabel htmlFor={cardId}>
             {m.rollback_call_dialog_field_label()}
           </FieldLabel>
@@ -104,18 +112,22 @@ export function ActionRollback({
             step={1}
             name="card"
             type="number"
+            className="h-10 font-mono text-base tabular-nums"
             value={card}
             aria-invalid={error}
+            aria-describedby={`${cardId}-description${error ? ` ${cardId}-error` : ""}`}
             readOnly
           />
-          <FieldDescription>
+          <FieldDescription id={`${cardId}-description`}>
             {m.rollback_call_dialog_field_description({ min, max })}
           </FieldDescription>
           {error && (
-            <FieldError>{m.rollback_call_dialog_field_error()}</FieldError>
+            <FieldError id={`${cardId}-error`}>
+              {m.rollback_call_dialog_field_error()}
+            </FieldError>
           )}
         </Field>
-        <DialogFooter>
+        <DialogFooter className="sm:items-center">
           <DialogClose
             render={<Button variant="outline">{m.cancel()}</Button>}
           />
@@ -125,7 +137,7 @@ export function ActionRollback({
                 onClick={handleConfirm}
                 disabled={disabled || error || !enable.status}
               >
-                {m.confirm()}
+                {m.rollback_call_continue()}
               </Button>
             }
           />
