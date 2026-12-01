@@ -25,6 +25,7 @@ import { PageDataCache } from "~/components/page-data-cache"
 import { connectReconnectingWebSocket } from "~/hooks/use-ws"
 import { getToken } from "~/lib/cookie.server"
 import { actionResponse } from "~/lib/action"
+import { toast } from "~/components/ui/toast"
 import fetcher from "~/lib/fetch"
 import useSWR, { useSWRConfig } from "swr"
 import { m } from "@paraglide/messages.js"
@@ -161,16 +162,20 @@ function TagsList({
       description: m.tags_edit_dialog_description({ nr: tag.nr }),
       onConfirm: async () => {
         setOpen(false)
-        const url = `${import.meta.env.VITE_BACKEND_URL}/${aps}/card/edit`
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ card: tag.nr, code: pin }),
-        })
-        await actionResponse(res)
+        try {
+          const url = `${import.meta.env.VITE_BACKEND_URL}/${aps}/card/edit`
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ card: tag.nr, code: pin }),
+          })
+          await actionResponse(res)
+        } catch {
+          toast.add({ type: "error", description: m.tags_edit_error_network() })
+        }
       },
     })
   }
