@@ -274,7 +274,7 @@ function TagsList({
                     }
                   >
                     {tag.status === 0
-                      ? m.tags_item_description_valid()
+                      ? m.tags_item_description_not_parked()
                       : m.tags_item_description_parked({ nr: tag.status })}
                   </Badge>
                 </div>

@@ -844,7 +844,7 @@
   "tags_edit_dialog_field_error": "Invalid PIN. Use 3 characters: 0–9 or A–F.",
   "tags_edit_error_network": "Change not confirmed. Check the tag PIN before trying again.",
   "tags_item_description_parked": "Parked in slot {nr}",
-  "tags_item_description_valid": "Valid for entry",
+  "tags_item_description_not_parked": "Not parked",
   "tags_item_title": "Tag {nr} PIN code {pin}",
   "two_factor_field_description": "Manage the additional verification for signing in to your account.",
   "two_factor_status_enabled": "2FA enabled",

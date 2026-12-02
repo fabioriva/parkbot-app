@@ -840,7 +840,7 @@
   "tags_edit_dialog_field_error": "PIN non valido. Usa 3 caratteri: 0–9 o A–F.",
   "tags_edit_error_network": "Modifica non confermata. Verifica il PIN del tag prima di riprovare.",
   "tags_item_description_parked": "Parcheggiato nel posto {nr}",
-  "tags_item_description_valid": "Valido per l'entrata",
+  "tags_item_description_not_parked": "Non parcheggiato",
   "tags_item_title": "Tag {nr} codice PIN {pin}",
   "two_factor_field_description": "Gestisci la verifica aggiuntiva per l’accesso al tuo account.",
   "two_factor_status_enabled": "2FA attiva",
