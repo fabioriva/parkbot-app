@@ -81,31 +81,34 @@ export function UserMenu({ user }: UserMenuProps) {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator /> */}
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{m.sidebar_user_admin()}</DropdownMenuLabel>
-              <DropdownMenuItem
-                disabled={user.role !== "admin"}
-                render={<a href={`/aps/${user.aps}/admin/aps`} />}
-              >
-                <SquareParking />
-                Aps
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={user.role !== "admin"}
-                render={<a href={`/aps/${user.aps}/admin/subscription`} />}
-              >
-                <UserCog />
-                {m.sidebar_user_subscriptions()}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={user.role !== "admin"}
-                render={<a href={`/aps/${user.aps}/admin/user`} />}
-              >
-                <Users />
-                {m.sidebar_user_users()}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
+            {user.role === "admin" && (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    {m.sidebar_user_admin()}
+                  </DropdownMenuLabel>
+                  <DropdownMenuItem
+                    render={<a href={`/aps/${user.aps}/admin/aps`} />}
+                  >
+                    <SquareParking />
+                    Aps
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    render={<a href={`/aps/${user.aps}/admin/subscription`} />}
+                  >
+                    <UserCog />
+                    {m.sidebar_user_subscriptions()}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    render={<a href={`/aps/${user.aps}/admin/user`} />}
+                  >
+                    <Users />
+                    {m.sidebar_user_users()}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuGroup>
               <DropdownMenuLabel>{m.sidebar_user_settings()}</DropdownMenuLabel>
               <DropdownMenuItem
