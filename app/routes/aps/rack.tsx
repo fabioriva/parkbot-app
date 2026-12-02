@@ -1,13 +1,16 @@
 import { requireAps } from "~/lib/authorization.server"
+import { ArrowLeft } from "lucide-react"
 import { useEffect, useRef, useState, type ComponentProps } from "react"
-import { useOutletContext } from "react-router"
+import { Link, useOutletContext } from "react-router"
 import useSWR, { useSWRConfig } from "swr"
 import { IoTooltip } from "~/components/io-tooltip"
 import { NoDataAlert } from "~/components/no-data-alert"
 import { PageDataCache } from "~/components/page-data-cache"
+import { Button } from "~/components/ui/button"
 import { connectReconnectingWebSocket } from "~/hooks/use-ws"
 import { getToken } from "~/lib/cookie.server"
 import fetcher from "~/lib/fetch"
+import { safeMessageT } from "~/lib/trans"
 import { m } from "@paraglide/messages.js"
 
 import type { Route } from "./+types/rack"
@@ -36,17 +39,30 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 }
 
 export default function Rack({ loaderData, params }: Route.ComponentProps) {
-  if (!loaderData.data) return <NoDataAlert />
-
   return (
-    <PageDataCache key={`${params.aps}:${params.nr}:${loaderData.token}`}>
-      <RackContent
-        aps={params.aps}
-        nr={params.nr}
-        initialData={loaderData.data}
-        token={loaderData.token}
-      />
-    </PageDataCache>
+    <>
+      <Button
+        className="mb-3"
+        variant="outline"
+        nativeButton={false}
+        render={<Link to={`/aps/${encodeURIComponent(params.aps)}/racks`} />}
+      >
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        {safeMessageT("sidebar_main", "racks")}
+      </Button>
+      {loaderData.data ? (
+        <PageDataCache key={`${params.aps}:${params.nr}:${loaderData.token}`}>
+          <RackContent
+            aps={params.aps}
+            nr={params.nr}
+            initialData={loaderData.data}
+            token={loaderData.token}
+          />
+        </PageDataCache>
+      ) : (
+        <NoDataAlert />
+      )}
+    </>
   )
 }
 
