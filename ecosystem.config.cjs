@@ -4,7 +4,6 @@ module.exports = {
       name: "parkbot-app",
       script: "./node_modules/@react-router/serve/bin.cjs",
       cwd: __dirname,
-      interpreter: "/home/parkbot/.nvm/versions/node/v24.18.0/bin/node",
       node_args: ["--env-file=.env"],
       args: ["./build/server/index.js"],
       env: {
